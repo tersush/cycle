@@ -8,4 +8,7 @@
 .saved-details{flex-wrap:wrap;row-gap:2px}
 .saved-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .saved-actions .danger{margin-right:0}
+.template-transfer{margin-top:20px}
+.transfer-actions{display:flex;flex-wrap:wrap;gap:8px}
+.transfer-actions .button{flex:1;padding-inline:8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

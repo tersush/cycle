@@ -2,6 +2,7 @@ import { createTemplate, newId, resizeTemplate, validateItem, validateTemplate }
 import { calculateSchedule } from './dates.js';
 import { calendarFilename, createCalendar } from './ical.js';
 import { createTemplateStore, STORAGE_KEY } from './storage.js';
+import { downloadFile, importTemplate, safeFilenameStem, serializeTemplate } from './files.js';
 
 const $ = id => document.getElementById(id);
 const store = createTemplateStore();
@@ -26,6 +27,8 @@ function showStorageError(message) {
   $('save-template').disabled = true;
   $('saved-templates').disabled = true;
   $('delete-template').disabled = true;
+  $('import-template').disabled = true;
+  $('export-template').disabled = true;
   $('anchor-item').disabled = true;
   $('start-date').disabled = true;
   $('download').disabled = true;
@@ -123,6 +126,7 @@ function updateSelection() {
   $('anchor-item').disabled = !storageReady || !template?.items.length;
   $('saved-details').hidden = !template;
   $('delete-template').disabled = !storageReady || !template;
+  $('export-template').disabled = !storageReady || !template;
   if (template) {
     $('saved-summary').textContent = `${countLabel(template.periodDays, ['день', 'дня', 'дней'])} · ${countLabel(template.items.length)}`;
   }
@@ -137,6 +141,7 @@ function renderSaved(selectedId) {
   $('saved-templates').replaceChildren(...options);
   if (snapshot.templates.some(template => template.id === previous)) $('saved-templates').value = previous;
   $('saved-templates').disabled = !storageReady || !snapshot.templates.length;
+  $('import-template').disabled = !storageReady;
   $('saved-empty').hidden = snapshot.templates.length > 0;
   updateSelection();
 }
@@ -246,7 +251,7 @@ $('delete-template').addEventListener('click', () => {
   if (!storageReady || !template) return;
 
   const deletingDraft = draft.id === template.id;
-  let prompt = `Удалить шаблон «${template.name}» из этого браузера? Восстановить его будет нельзя.`;
+  let prompt = `Удалить шаблон «${template.name}» из этого браузера? При необходимости сначала экспортируйте его в JSON.`;
   if (deletingDraft && dirty) {
     prompt += '\nНесохранённые изменения этого шаблона тоже будут удалены.';
   }
@@ -275,6 +280,49 @@ $('delete-template').addEventListener('click', () => {
   showMessage(`Шаблон «${template.name}» удалён.`);
 });
 
+$('export-template').addEventListener('click', () => {
+  const template = selectedTemplate();
+  if (!storageReady || !template) return;
+  try {
+    if (dirty && draft.id === template.id) {
+      throw new Error('Сначала сохраните изменения шаблона, чтобы они попали в файл.');
+    }
+    downloadFile(serializeTemplate(template), `${safeFilenameStem(template.name)}.json`, 'application/json;charset=utf-8');
+    showMessage(`Файл шаблона «${template.name}» подготовлен.`);
+  } catch (error) {
+    showMessage(`Не удалось экспортировать шаблон. ${error.message}`, true);
+  }
+});
+
+$('import-template').addEventListener('click', () => {
+  if (storageReady) $('template-file').click();
+});
+
+$('template-file').addEventListener('change', async () => {
+  const file = $('template-file').files[0];
+  $('template-file').value = '';
+  if (!file || !storageReady) return;
+
+  $('import-template').disabled = true;
+  try {
+    const template = importTemplate(await file.text());
+    if (!storageReady) throw new Error('Хранилище недоступно. Обновите страницу.');
+    snapshot = store.save([...snapshot.templates, template], snapshot.raw);
+    if (!dirty) {
+      draft = structuredClone(template);
+      renderEditor();
+    }
+    renderSaved(template.id);
+    const draftNote = dirty ? ' Текущий несохранённый черновик остался в редакторе. Чтобы открыть импортированный шаблон, нажмите «Редактировать».' : '';
+    showMessage(`Шаблон «${template.name}» импортирован.${draftNote}`);
+    $('saved-templates').focus();
+  } catch (error) {
+    showMessage(`Не удалось импортировать шаблон. ${error.message}`, true);
+  } finally {
+    $('import-template').disabled = !storageReady;
+  }
+});
+
 $('saved-templates').addEventListener('change', updateSelection);
 $('anchor-item').addEventListener('change', () => {
   if (lastExport && lastExport.anchorItemId !== ($('anchor-item').value || null)) lastExport = null;
@@ -298,13 +346,7 @@ $('apply-form').addEventListener('submit', event => {
       const schedule = calculateSchedule(template, date, anchorItemId);
       lastExport = { templateId: template.id, date, anchorItemId, content: createCalendar(schedule), count: schedule.length };
     }
-    const blob = new Blob([lastExport.content], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = calendarFilename(template.name, date);
-    document.body.append(link); link.click(); link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    downloadFile(lastExport.content, calendarFilename(template.name, date), 'text/calendar;charset=utf-8');
     $('export-status').className = 'export-status';
     $('export-status').textContent = `Файл подготовлен: ${countLabel(lastExport.count)}. Импортируйте его в своём календаре.`;
     $('export-status').hidden = false;

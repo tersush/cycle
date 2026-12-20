@@ -214,6 +214,103 @@ test('ошибка записи при удалении сохраняет ша�
   expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(original);
 });
 
+test('JSON переносит шаблон в чистый браузер, повторный импорт создаёт отдельную копию', async ({ page, browser }) => {
+  await page.goto('/');
+  await page.getByLabel('Дней в цикле').fill('7');
+  await page.getByRole('button', { name: 'Изменить', exact: true }).click();
+  await addItem(page, 3, 'Бронь отеля');
+  await addItem(page, 5, 'Рассылка участников');
+  await addItem(page, 5, 'Проверить список');
+  await saveTemplate(page, 'Учебный модуль');
+  await page.getByLabel('Дата выбранного события').fill('2026-12-01');
+  const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)).templates[0], key);
+
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Экспорт шаблона', exact: true }).click();
+  const download = await pending;
+  const buffer = await readFile(await download.path());
+  expect(download.suggestedFilename()).toBe('Учебный модуль.json');
+  expect(JSON.parse(buffer.toString('utf8'))).toEqual(saved);
+  expect(buffer.toString('utf8')).not.toContain('2026-12-01');
+
+  const otherContext = await browser.newContext();
+  try {
+    const other = await otherContext.newPage();
+    await other.goto('http://127.0.0.1:4173/');
+    await expect(other.getByRole('button', { name: 'Экспорт шаблона', exact: true })).toBeDisabled();
+    await expect(other.getByRole('button', { name: 'Импорт шаблона', exact: true })).toBeEnabled();
+    const chooserPromise = other.waitForEvent('filechooser');
+    await other.getByRole('button', { name: 'Импорт шаблона', exact: true }).click();
+    const chooser = await chooserPromise;
+    const file = { name: download.suggestedFilename(), mimeType: 'application/json', buffer };
+    await chooser.setFiles(file);
+    await expect(other.locator('#message')).toContainText('импортирован');
+    await expect(other.getByLabel('Название шаблона')).toHaveValue('Учебный модуль');
+    await expect(other.getByLabel('Дней в цикле')).toHaveValue('7');
+    await expect(other.locator('[data-day="3"] .item-button')).toHaveText('Бронь отеля');
+    await expect(other.locator('[data-day="5"] .item-button')).toHaveCount(2);
+    const imported = await other.evaluate(key => JSON.parse(localStorage.getItem(key)).templates[0], key);
+    expect(imported.id).not.toBe(saved.id);
+    expect(imported.items.map(item => item.id)).not.toEqual(saved.items.map(item => item.id));
+    expect(imported.items.map(({ title, dayIndex }) => ({ title, dayIndex }))).toEqual(saved.items.map(({ title, dayIndex }) => ({ title, dayIndex })));
+    const calendar = await downloadCalendar(other, '2028-02-28');
+    expect(parse(calendar.data).map(event => event.startDate.toString())).toEqual(['2028-02-28', '2028-03-01', '2028-03-01']);
+
+    await other.locator('#template-file').setInputFiles(file);
+    await expect(other.locator('#saved-templates option')).toHaveCount(2);
+    const templates = await other.evaluate(key => JSON.parse(localStorage.getItem(key)).templates, key);
+    expect(templates[0]).toEqual(imported);
+    expect(templates[1].id).not.toBe(imported.id);
+    await other.reload();
+    await expect(other.locator('#saved-templates option')).toHaveCount(2);
+    await other.setViewportSize({ width: 390, height: 844 });
+    expect(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  } finally {
+    await otherContext.close();
+  }
+});
+
+test('JSON проверяет файл, сохраняет черновик и сообщает об ошибке записи', async ({ page }) => {
+  await page.goto('/');
+  await saveTemplate(page, 'Существующий');
+  await page.getByRole('button', { name: 'Новый', exact: false }).click();
+  await addItem(page, 1, 'Незавершённый черновик');
+  const stored = await page.evaluate(key => localStorage.getItem(key), key);
+  const valid = { schemaVersion: 1, id: 'foreign', name: 'Привезённый шаблон', periodDays: 3,
+    items: [{ id: 'event', title: 'Событие', dayIndex: 2 }] };
+  const upload = content => page.locator('#template-file').setInputFiles({
+    name: 'template.json', mimeType: 'application/json', buffer: Buffer.from(content),
+  });
+  for (const [invalid, message] of [
+    ['{broken', 'некорректный JSON'],
+    [JSON.stringify({ ...valid, schemaVersion: 99 }), 'Неизвестный формат'],
+    [JSON.stringify({ ...valid, items: [{ ...valid.items[0], dayIndex: 3 }] }), 'внутри цикла'],
+  ]) {
+    await upload(invalid);
+    await expect(page.locator('#message')).toContainText(message);
+    expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(stored);
+    await expect(page.locator('.item-button')).toHaveText('Незавершённый черновик');
+  }
+
+  await page.evaluate(key => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(name, value) {
+      if (name === key) throw new DOMException('Blocked', 'QuotaExceededError');
+      return setItem.call(this, name, value);
+    };
+    window.restoreSetItem = () => { Storage.prototype.setItem = setItem; };
+  }, key);
+  await upload(JSON.stringify(valid));
+  await expect(page.locator('#message')).toContainText('Не удалось сохранить шаблон');
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(stored);
+  await page.evaluate(() => window.restoreSetItem());
+  await upload(JSON.stringify(valid));
+  await expect(page.locator('#message')).toContainText('импортирован');
+  await expect(page.locator('#saved-templates option')).toHaveCount(2);
+  await expect(page.locator('.item-button')).toHaveText('Незавершённый черновик');
+  await expect(page.locator('#draft-status')).toContainText('несохранённые');
+});
+
 test('мобильная сетка помещается в экран, текст безопасен, диалог работает с клавиатуры', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

@@ -1,5 +1,6 @@
 import { addCalendarDays } from './dates.js';
 import { newId } from './model.js';
+import { safeFilenameStem } from './files.js';
 
 export function escapeText(value) {
   return value.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
@@ -52,6 +53,5 @@ export function createCalendar(events, { applicationId = newId(), now = new Date
 }
 
 export function calendarFilename(name, startDate) {
-  const safeName = name.replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/gu, '-').replace(/[. ]+$/u, '').trim().slice(0, 80) || 'цикл';
-  return `${safeName}-${startDate}.ics`;
+  return `${safeFilenameStem(name)}-${startDate}.ics`;
 }

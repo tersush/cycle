@@ -50,6 +50,14 @@
                 <button id="delete-template" class="text-button danger" type="button">Удалить шаблон</button>
               </div>
             </div>
+            <div class="template-transfer">
+              <p class="field">Файл шаблона (.json)</p>
+              <div class="transfer-actions">
+                <button id="import-template" class="button secondary" type="button" disabled>Импорт шаблона</button>
+                <button id="export-template" class="button secondary" type="button" disabled>Экспорт шаблона</button>
+              </div>
+              <input id="template-file" type="file" accept=".json,application/json" aria-label="Файл шаблона JSON" hidden>
+            </div>
             <div class="anchor-field"><label class="field" for="anchor-item">К какому событию привязать дату?</label><select id="anchor-item" disabled><option value="">Первое событие шаблона</option></select><p id="anchor-help" class="field-help">Можно выбрать любое событие. Более ранние события попадут на даты до выбранной.</p></div>
             <div class="date-field"><label class="field" for="start-date">Дата выбранного события</label><input id="start-date" type="date" min="0001-01-01" max="9999-12-31" required disabled><p class="field-help">Все события в той же ячейке получат эту дату. Интервалы между днями сохранятся.</p></div>
             <button id="download" class="button primary download-button" type="submit" disabled><span aria-hidden="true">↓</span> Скачать расписание</button>
