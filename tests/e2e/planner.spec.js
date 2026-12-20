@@ -154,6 +154,66 @@ test('изменение в другой вкладке блокирует ус�
   await expect(page.getByRole('button', { name: 'Сохранить шаблон' })).toBeDisabled();
 });
 
+test('удаление выбранного шаблона сохраняется после перезагрузки и не затрагивает остальные', async ({ page }) => {
+  await page.goto('/');
+  await addItem(page, 1, 'Первая задача');
+  await saveTemplate(page, 'Первый');
+  await page.getByRole('button', { name: 'Новый', exact: false }).click();
+  await addItem(page, 2, 'Вторая задача');
+  await saveTemplate(page, 'Второй');
+  const remove = page.getByRole('button', { name: 'Удалить шаблон', exact: true });
+  const original = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key);
+
+  page.once('dialog', async dialog => {
+    expect(dialog.message()).toContain('Второй');
+    await dialog.dismiss();
+  });
+  await remove.click();
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), key)).toEqual(original);
+
+  await page.getByLabel('Название шаблона').fill('Изменённый второй');
+  page.once('dialog', async dialog => {
+    expect(dialog.message()).toContain('Несохранённые изменения');
+    await dialog.accept();
+  });
+  await remove.click();
+  await expect(page.locator('#message')).toContainText('Шаблон «Второй» удалён');
+  await expect(page.getByLabel('Название шаблона')).toHaveValue('');
+  await expect(page.locator('.item-button')).toHaveCount(0);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).templates, key)).toEqual([original.templates[0]]);
+
+  await page.reload();
+  await expect(page.locator('#saved-templates option')).toHaveCount(1);
+  await expect(page.getByLabel('Сохранённый шаблон')).toHaveText('Первый');
+  await addItem(page, 3, 'Независимый черновик');
+  page.once('dialog', dialog => dialog.accept());
+  await remove.click();
+  await expect(page.locator('.item-button')).toHaveText('Независимый черновик');
+  await expect(remove).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Скачать расписание' })).toBeDisabled();
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)).templates, key)).toEqual([]);
+});
+
+test('ошибка записи при удалении сохраняет шаблон и его открытый черновик', async ({ page }) => {
+  await page.goto('/');
+  await addItem(page, 1, 'Сохранённая задача');
+  await saveTemplate(page, 'Шаблон для проверки');
+  const original = await page.evaluate(key => localStorage.getItem(key), key);
+  await page.evaluate(key => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(name, value) {
+      if (name === key) throw new DOMException('Blocked', 'QuotaExceededError');
+      return setItem.call(this, name, value);
+    };
+  }, key);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Удалить шаблон', exact: true }).click();
+  await expect(page.locator('#message')).toContainText('Не удалось удалить шаблон');
+  await expect(page.getByLabel('Название шаблона')).toHaveValue('Шаблон для проверки');
+  await expect(page.getByLabel('Сохранённый шаблон')).toHaveText('Шаблон для проверки');
+  expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe(original);
+});
+
 test('мобильная сетка помещается в экран, текст безопасен, диалог работает с клавиатуры', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

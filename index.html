@@ -43,7 +43,13 @@
           <div id="saved-empty" class="empty-state"><span class="empty-symbol" aria-hidden="true">▦</span><h3>Сначала — ваш шаблон</h3><p>Добавьте задачи в сетку и сохраните. Здесь можно будет выбрать шаблон и задать дату.</p></div>
           <form id="apply-form" novalidate>
             <label class="field" for="saved-templates">Сохранённый шаблон</label><select id="saved-templates" required disabled><option value="">Пока нет шаблонов</option></select>
-            <div id="saved-details" class="saved-details" hidden><span id="saved-summary"></span><button id="edit-template" class="text-button" type="button">Редактировать</button></div>
+            <div id="saved-details" class="saved-details" hidden>
+              <span id="saved-summary"></span>
+              <div class="saved-actions">
+                <button id="edit-template" class="text-button" type="button">Редактировать</button>
+                <button id="delete-template" class="text-button danger" type="button">Удалить шаблон</button>
+              </div>
+            </div>
             <div class="anchor-field"><label class="field" for="anchor-item">К какому событию привязать дату?</label><select id="anchor-item" disabled><option value="">Первое событие шаблона</option></select><p id="anchor-help" class="field-help">Можно выбрать любое событие. Более ранние события попадут на даты до выбранной.</p></div>
             <div class="date-field"><label class="field" for="start-date">Дата выбранного события</label><input id="start-date" type="date" min="0001-01-01" max="9999-12-31" required disabled><p class="field-help">Все события в той же ячейке получат эту дату. Интервалы между днями сохранятся.</p></div>
             <button id="download" class="button primary download-button" type="submit" disabled><span aria-hidden="true">↓</span> Скачать расписание</button>

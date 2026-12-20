@@ -25,6 +25,7 @@ function showStorageError(message) {
   $('storage-error').hidden = false;
   $('save-template').disabled = true;
   $('saved-templates').disabled = true;
+  $('delete-template').disabled = true;
   $('anchor-item').disabled = true;
   $('start-date').disabled = true;
   $('download').disabled = true;
@@ -121,6 +122,7 @@ function updateSelection() {
   if (template?.items.some(item => item.id === previousAnchor)) $('anchor-item').value = previousAnchor;
   $('anchor-item').disabled = !storageReady || !template?.items.length;
   $('saved-details').hidden = !template;
+  $('delete-template').disabled = !storageReady || !template;
   if (template) {
     $('saved-summary').textContent = `${countLabel(template.periodDays, ['день', 'дня', 'дней'])} · ${countLabel(template.items.length)}`;
   }
@@ -237,6 +239,40 @@ $('edit-template').addEventListener('click', () => {
   draft = structuredClone(template); dirty = false;
   $('message').hidden = true;
   renderEditor(); $('template-name').focus();
+});
+
+$('delete-template').addEventListener('click', () => {
+  const template = selectedTemplate();
+  if (!storageReady || !template) return;
+
+  const deletingDraft = draft.id === template.id;
+  let prompt = `Удалить шаблон «${template.name}» из этого браузера? Восстановить его будет нельзя.`;
+  if (deletingDraft && dirty) {
+    prompt += '\nНесохранённые изменения этого шаблона тоже будут удалены.';
+  }
+  if (!window.confirm(prompt)) return;
+
+  try {
+    const remaining = snapshot.templates.filter(previous => previous.id !== template.id);
+    snapshot = store.save(remaining, snapshot.raw);
+  } catch (error) {
+    showMessage(`Не удалось удалить шаблон. ${error.message}`, true);
+    return;
+  }
+
+  if (deletingDraft) {
+    draft = createTemplate();
+    dirty = false;
+    renderEditor();
+  }
+  renderSaved();
+  if (snapshot.templates.length) {
+    $('saved-templates').focus();
+  } else {
+    $('start-date').value = '';
+    $('template-name').focus();
+  }
+  showMessage(`Шаблон «${template.name}» удалён.`);
 });
 
 $('saved-templates').addEventListener('change', updateSelection);
