@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#244d40">
+  <meta name="description" content="Соберите шаблон задач по дням и скачайте расписание для своего календаря.">
+  <title>Цикл — конструктор расписаний</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <header class="site-header shell">
+    <a class="brand" href="./" aria-label="Цикл — главная"><img src="favicon.svg" alt="" width="34" height="34">цикл<span class="version">P1</span></a>
+    <span class="local-label"><span class="status-dot"></span> Шаблоны в вашем браузере</span>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div><p class="eyebrow">ПОВТОРЯЮЩИЕСЯ ДЕЛА · В ПОРЯДКЕ</p><h1 id="page-title">Соберите цикл один раз.</h1><p class="intro-text">Расставьте задачи по дням. Для следующего цикла останется выбрать дату.</p></div>
+      <ol class="steps" aria-label="Как это работает"><li><span>01</span>Соберите шаблон</li><li><span>02</span>Выберите дату</li><li><span>03</span>Скачайте расписание</li></ol>
+    </section>
+    <noscript><p class="notice error">Для работы конструктора включите JavaScript в браузере.</p></noscript>
+    <p id="storage-error" class="notice error" role="alert" hidden></p>
+    <p id="message" class="notice" role="status" aria-live="polite" hidden></p>
+    <div class="workspace">
+      <section class="panel editor" aria-labelledby="editor-title">
+        <div class="panel-heading"><div><p class="eyebrow">01 / СОБРАТЬ</p><h2 id="editor-title">Шаблон цикла</h2></div><button id="new-template" class="button secondary" type="button">＋ Новый</button></div>
+        <form id="template-form" novalidate>
+          <div class="template-settings">
+            <label class="field name-field">Название шаблона<input id="template-name" name="name" type="text" placeholder="Например, подготовка учебного модуля" maxlength="120" autocomplete="off" required></label>
+            <div class="length-field"><label class="field" for="period-days">Дней в цикле</label><div class="input-action"><input id="period-days" name="period" type="number" min="1" max="366" step="1" value="14" required><button id="resize" class="button subtle" type="button">Изменить</button></div></div>
+          </div>
+          <div class="grid-caption"><p>Одна ячейка — один день. Нажмите <b>＋</b>, чтобы добавить задачу.</p><span id="item-count" class="count">0 задач</span></div>
+          <div id="day-grid" class="day-grid" aria-label="Дни шаблона"></div>
+          <p class="editor-hint">Чтобы изменить или перенести задачу, нажмите на её название.</p>
+          <div class="editor-footer"><span id="draft-status" class="draft-status">Новый шаблон</span><button id="save-template" class="button primary" type="submit">Сохранить шаблон <span aria-hidden="true">↗</span></button></div>
+        </form>
+      </section>
+      <aside class="sidebar" aria-label="Применение шаблона">
+        <section class="panel saved-panel" aria-labelledby="saved-title">
+          <div class="panel-heading"><div><p class="eyebrow">02 / ПРИМЕНИТЬ</p><h2 id="saved-title">В календарь</h2></div><span class="file-badge">.ics</span></div>
+          <div id="saved-empty" class="empty-state"><span class="empty-symbol" aria-hidden="true">▦</span><h3>Сначала — ваш шаблон</h3><p>Добавьте задачи в сетку и сохраните. Здесь можно будет выбрать шаблон и задать дату.</p></div>
+          <form id="apply-form" novalidate>
+            <label class="field" for="saved-templates">Сохранённый шаблон</label><select id="saved-templates" required disabled><option value="">Пока нет шаблонов</option></select>
+            <div id="saved-details" class="saved-details" hidden><span id="saved-summary"></span><button id="edit-template" class="text-button" type="button">Редактировать</button></div>
+            <div class="anchor-field"><label class="field" for="anchor-item">К какому событию привязать дату?</label><select id="anchor-item" disabled><option value="">Первое событие шаблона</option></select><p id="anchor-help" class="field-help">Можно выбрать любое событие. Более ранние события попадут на даты до выбранной.</p></div>
+            <div class="date-field"><label class="field" for="start-date">Дата выбранного события</label><input id="start-date" type="date" min="0001-01-01" max="9999-12-31" required disabled><p class="field-help">Все события в той же ячейке получат эту дату. Интервалы между днями сохранятся.</p></div>
+            <button id="download" class="button primary download-button" type="submit" disabled><span aria-hidden="true">↓</span> Скачать расписание</button>
+            <p id="export-status" class="export-status" role="status" aria-live="polite" hidden></p>
+          </form>
+        </section>
+        <section class="import-note" aria-labelledby="import-title"><span class="note-number">03</span><div><h3 id="import-title">Перенесите в календарь</h3><p>В своём календаре выберите импорт и загрузите скачанный файл. Каждая задача станет отдельным событием на весь день.</p><p class="muted">Повторный импорт может создать дубли. Для пробы удобно использовать отдельный календарь.</p></div></section>
+        <p class="storage-note">Шаблоны сохраняются только в этом браузере по этому адресу. Очистка данных сайта может их удалить.</p>
+      </aside>
+    </div>
+  </main>
+  <footer class="site-footer shell"><span>Цикл · прототип P1</span><span>От шаблона — к следующему началу</span></footer>
+  <dialog id="item-dialog" aria-labelledby="item-dialog-title">
+    <form id="item-form" novalidate>
+      <div class="dialog-heading"><h2 id="item-dialog-title">Новая задача</h2><button id="close-dialog" type="button" class="icon-button" aria-label="Закрыть">×</button></div>
+      <label class="field" for="item-title">Что нужно сделать?</label><textarea id="item-title" maxlength="500" rows="3" placeholder="Например, отправить участникам программу" required></textarea>
+      <label class="field day-select-label" for="item-day">День в шаблоне</label><select id="item-day" required></select>
+      <p class="field-help">Можно разместить несколько задач в одном дне.</p>
+      <p id="item-error" class="notice error" role="alert" hidden></p>
+      <div class="dialog-footer"><button id="delete-item" class="text-button danger" type="button" hidden>Удалить задачу</button><button id="cancel-item" class="button secondary" type="button">Отмена</button><button class="button primary" type="submit">Готово</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

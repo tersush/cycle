@@ -1,0 +1,21 @@
+{
+  "name": "cycle-planner-p1",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Локальный конструктор шаблонов циклов с экспортом iCalendar",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "node scripts/browser.mjs test",
+    "setup:browsers": "node scripts/browser.mjs install chromium",
+    "check": "node --check src/app.js && node --check src/model.js && node --check src/dates.js && node --check src/ical.js && node --check src/storage.js && node --check scripts/serve.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "ical.js": "^2.2.1"
+  }
+}
